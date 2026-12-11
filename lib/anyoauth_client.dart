@@ -71,6 +71,9 @@ class AnyOAuth {
     validateSchema('CodeVerifier', verifier);
     return _base64url(sha256.convert(ascii.encode(verifier)).bytes);
   }
+  Transaction createLoginAttempt() => createTransaction();
+  String createLoginURL({required String provider, required String redirectUri, required String state, required String codeChallenge}) => authorizationUrl(provider: provider, redirectUri: redirectUri, state: state, codeChallenge: codeChallenge);
+  Map<String, String> validateLoginCallback({required String callbackUrl, required String redirectUri, required String state, required int expiresAt}) => validateCallback(callbackUrl: callbackUrl, redirectUri: redirectUri, state: state, expiresAt: expiresAt);
   Transaction createTransaction() {
     final rng = Random.secure();
     String random() => _base64url(List.generate(32, (_) => rng.nextInt(256)));
@@ -110,9 +113,34 @@ class AnyOAuth {
   String _base64url(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 }
 
-final Map<String, dynamic> _nativeSchemas = jsonDecode(r'''{"Provider":{"type":"string","enum":["google","github"]},"RedirectUri":{"type":"string","format":"uri","maxLength":2048,"x-validation":"redirect","description":"Exact registered HTTPS URL or HTTP loopback; no credentials, query or fragment."},"TokenResponse":{"type":"object","required":["access_token","token_type","expires_in","scope"],"properties":{"access_token":{"type":"string","pattern":"^aop_[A-Za-z0-9_-]{43}$"},"token_type":{"type":"string","const":"Bearer"},"expires_in":{"type":"integer","const":900},"scope":{"type":"string","const":"profile"}}},"Profile":{"type":"object","required":["subject","provider","providerSubject","name","username","email","emailVerified","avatarUrl"],"properties":{"subject":{"type":"string"},"provider":{"$ref":"#/components/schemas/Provider"},"providerSubject":{"type":"string"},"name":{"type":["string","null"]},"username":{"type":["string","null"]},"email":{"type":["string","null"]},"emailVerified":{"type":"boolean"},"avatarUrl":{"type":["string","null"]}}},"ProviderStatus":{"type":"object","required":["id","configured","enabled","available"],"properties":{"id":{"$ref":"#/components/schemas/Provider"},"configured":{"type":"boolean"},"enabled":{"type":"boolean"},"available":{"type":"boolean"}}},"ProviderStatuses":{"type":"array","items":{"$ref":"#/components/schemas/ProviderStatus"}},"ApiError":{"type":"object","required":["error"],"properties":{"error":{"type":"string"},"message":{"type":"string"}}},"Transaction":{"type":"object","required":["state","codeVerifier","codeChallenge","createdAt","expiresAt"],"properties":{"state":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"},"codeVerifier":{"type":"string","pattern":"^[A-Za-z0-9._~-]{43,128}$"},"codeChallenge":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"},"createdAt":{"type":"integer"},"expiresAt":{"type":"integer"}}},"AuthorizationParameters":{"type":"object","additionalProperties":false,"required":["client_id","provider","redirect_uri","state","code_challenge","code_challenge_method","response_type"],"properties":{"client_id":{"type":"string","minLength":1},"provider":{"$ref":"#/components/schemas/Provider"},"redirect_uri":{"$ref":"#/components/schemas/RedirectUri"},"state":{"type":"string","minLength":16,"maxLength":512},"code_challenge":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"},"code_challenge_method":{"type":"string","const":"S256"},"response_type":{"type":"string","const":"code"}}},"CodeVerifier":{"type":"string","pattern":"^[A-Za-z0-9._~-]{43,128}$"},"CallbackCode":{"type":"string","minLength":1,"maxLength":200}}''') as Map<String, dynamic>;
+final Map<String, dynamic> _nativeSchemas = jsonDecode(r'''{"LoginSessionResponse":{"type":"object","required":["authorization_url","expires_in"],"properties":{"authorization_url":{"$ref":"#/components/schemas/RedirectUri"},"expires_in":{"type":"integer","const":600}}},"LoginResult":{"type":"object","required":["status"],"properties":{"status":{"type":"string","enum":["pending","succeeded","failed"]},"profile":{"$ref":"#/components/schemas/Profile"},"error":{"type":"string","enum":["access_denied","invalid_provider_response","provider_unavailable"]}}},"Provider":{"type":"string","enum":["google","github","email"]},"RedirectUri":{"type":"string","format":"uri","maxLength":2048,"x-validation":"redirect","description":"Exact registered HTTPS URL or HTTP loopback; no credentials, query or fragment."},"TokenResponse":{"type":"object","required":["access_token","token_type","expires_in","scope"],"properties":{"access_token":{"type":"string","pattern":"^aop_[A-Za-z0-9_-]{43}$"},"token_type":{"type":"string","const":"Bearer"},"expires_in":{"type":"integer","const":900},"scope":{"type":"string","const":"profile"}}},"Profile":{"type":"object","required":["subject","provider","providerSubject","name","username","email","emailVerified","avatarUrl"],"properties":{"subject":{"type":"string"},"provider":{"$ref":"#/components/schemas/Provider"},"providerSubject":{"type":"string"},"name":{"type":["string","null"]},"username":{"type":["string","null"]},"email":{"type":["string","null"]},"emailVerified":{"type":"boolean"},"avatarUrl":{"type":["string","null"]}}},"ProviderStatus":{"type":"object","required":["id","configured","enabled","available"],"properties":{"id":{"$ref":"#/components/schemas/Provider"},"configured":{"type":"boolean"},"enabled":{"type":"boolean"},"available":{"type":"boolean"}}},"ProviderStatuses":{"type":"array","items":{"$ref":"#/components/schemas/ProviderStatus"}},"ApiError":{"type":"object","required":["error"],"properties":{"error":{"type":"string"},"message":{"type":"string"}}},"Transaction":{"type":"object","required":["state","codeVerifier","codeChallenge","createdAt","expiresAt"],"properties":{"state":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"},"codeVerifier":{"type":"string","pattern":"^[A-Za-z0-9._~-]{43,128}$"},"codeChallenge":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"},"createdAt":{"type":"integer"},"expiresAt":{"type":"integer"}}},"AuthorizationParameters":{"type":"object","additionalProperties":false,"required":["client_id","provider","redirect_uri","state","code_challenge","code_challenge_method","response_type"],"properties":{"client_id":{"type":"string","minLength":1},"provider":{"$ref":"#/components/schemas/Provider"},"redirect_uri":{"$ref":"#/components/schemas/RedirectUri"},"state":{"type":"string","minLength":16,"maxLength":512},"code_challenge":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"},"code_challenge_method":{"type":"string","const":"S256"},"response_type":{"type":"string","const":"code"}}},"CodeVerifier":{"type":"string","pattern":"^[A-Za-z0-9._~-]{43,128}$"},"CallbackCode":{"type":"string","minLength":1,"maxLength":200}}''') as Map<String, dynamic>;
 
-enum Provider { google, github; String get wire => name; static Provider fromWire(String value) => values.firstWhere((v) => v.name == value, orElse: () => throw SDKError('invalid_argument', 'Invalid Provider')); }
+class LoginSessionResponse {
+  final RedirectUri authorization_url;
+  final int expires_in;
+  const LoginSessionResponse({required this.authorization_url, required this.expires_in});
+  factory LoginSessionResponse.fromJson(dynamic value) {
+    validateSchema("LoginSessionResponse", value);
+    final m = value as Map;
+    return LoginSessionResponse(authorization_url: m["authorization_url"] as RedirectUri, expires_in: (m["expires_in"] as num).toInt());
+  }
+  Map<String, dynamic> toJson() => {"authorization_url": authorization_url, "expires_in": expires_in};
+}
+
+class LoginResult {
+  final String status;
+  final Profile? profile;
+  final String? error;
+  const LoginResult({required this.status, this.profile, this.error});
+  factory LoginResult.fromJson(dynamic value) {
+    validateSchema("LoginResult", value);
+    final m = value as Map;
+    return LoginResult(status: m["status"] as String, profile: m["profile"] == null ? null : Profile.fromJson(m["profile"]), error: m["error"] == null ? null : m["error"] as String);
+  }
+  Map<String, dynamic> toJson() => {"status": status, if (profile != null) "profile": profile, if (error != null) "error": error};
+}
+
+enum Provider { google, github, email; String get wire => name; static Provider fromWire(String value) => values.firstWhere((v) => v.name == value, orElse: () => throw SDKError('invalid_argument', 'Invalid Provider')); }
 
 typedef RedirectUri = String;
 
